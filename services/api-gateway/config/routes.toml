@@ -1,0 +1,28 @@
+default_port = 8080
+public_prefix = "/api"
+
+rest_services = [
+    "auth-service",
+    "vehicle-service",
+    "common-service",
+    "inventory-service",
+    "company-registration-service",
+    "efs-service",
+    "it-device-management-service",
+    "qc-management-service",
+]
+
+[[websocket_services]]
+service_id = "vehicle-service"
+path_prefix = "/vehicle-service/ws"
+
+[[websocket_services]]
+service_id = "efs-service"
+path_prefix = "/efs-service/ws"
+
+# Optional per-service URL overrides (useful for local dev, e.g. auth-service = "http://localhost:8081")
+[service_urls]
+auth-service = "http://localhost:8081"
+common-service = "http://localhost:8082"
+vehicle-service = "http://localhost:8083"
+inventory-service = "http://localhost:8084"
