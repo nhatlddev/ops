@@ -1,23 +1,18 @@
-use axum::{Json, Router, middleware::from_fn_with_state, routing::{any, get}};
+use axum::{Json, Router, extract::State, middleware::from_fn_with_state, routing::{any, get}};
 use http::StatusCode;
 use metrics_exporter_prometheus::PrometheusHandle;
 use serde_json::json;
 use tower_http::trace::TraceLayer;
 
-use crate::state::AppState;
+use crate::{proxy::ws_proxy::proxy_ws_or_sockjs, state::AppState};
 use crate::middleware::auth::auth_middleware;
 use crate::middleware::cors::cors_middleware;
 use crate::middleware::timezone::timezone_middleware;
+use crate::proxy::http_proxy::proxy_rest_request;
+use crate::proxy::http_proxy::proxy_openapi_request;
 
 pub fn build_router(state: AppState, prometheus: PrometheusHandle) -> Router {
     let mut gateway_routes = Router::new();
-
-    let placeholder_handler = || async {
-        (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(json!({ "message": "Proxy not implemented yet" })),
-        )
-    };
 
     for service in &state.config.routing.rest_services {
         let api_route = format!("/{service}/api/v1/{{*rest}}");
@@ -25,9 +20,9 @@ pub fn build_router(state: AppState, prometheus: PrometheusHandle) -> Router {
         let openapi_sub = format!("/{service}/v3/api-docs/{{*rest}}");
 
         gateway_routes = gateway_routes
-            .route(&api_route, any(placeholder_handler))
-            .route(&openapi_root, get(placeholder_handler))
-            .route(&openapi_sub, get(placeholder_handler));
+            .route(&api_route, any(proxy_rest_request))
+            .route(&openapi_root, get(proxy_openapi_request))
+            .route(&openapi_sub, get(proxy_openapi_request));
     }
 
     for ws_service in &state.config.routing.websocket_services {
@@ -40,8 +35,12 @@ pub fn build_router(state: AppState, prometheus: PrometheusHandle) -> Router {
         let sub_id = service_id;
 
         gateway_routes = gateway_routes
-            .route(&ws_root, any(placeholder_handler))
-            .route(&ws_sub, any(placeholder_handler));
+            .route(&ws_root, any(move | State(st): State<AppState>, req | {
+                proxy_ws_or_sockjs(st, root_id.clone(), req)
+            }))
+            .route(&ws_sub, any(move | State(st): State<AppState>, req | {
+                proxy_ws_or_sockjs(st, sub_id.clone(), req)
+            }));
     }
 
     let protected_gateway = gateway_routes
