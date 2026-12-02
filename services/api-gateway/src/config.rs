@@ -97,3 +97,57 @@ impl AppConfig {
 fn default_service_port() -> u16 {
     8080
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_routing() -> RoutingConfig {
+        let mut service_urls = HashMap::new();
+        service_urls.insert("auth-service".to_string(), "http://localhost:8081".to_string());
+        service_urls.insert("secure-ws".to_string(), "https://ws.internal".to_string());
+
+        RoutingConfig {
+            default_port: 8080,
+            public_prefix: "/api".to_string(),
+            rest_services: vec!["efs-service".to_string()],
+            websocket_services: vec![],
+            service_urls,
+        }
+    }
+
+    #[test]
+    fn resolves_default_k8s_http_and_ws_uris() {
+        let routing = sample_routing();
+
+        assert_eq!(
+            routing.resolve_target_uri("efs-service", false),
+            "http://efs-service:8080"
+        );
+        
+        assert_eq!(
+            routing.resolve_target_uri("efs-service", true),
+            "ws://efs-service:8080"
+        );
+    }
+
+    #[test]
+    fn resolves_custom_service_url_overrides_for_http_and_ws() {
+        let routing = sample_routing();
+
+        assert_eq!(
+            routing.resolve_target_uri("auth-service", false),
+            "http://localhost:8081"
+        );
+
+        assert_eq!(
+            routing.resolve_target_uri("auth-service", true),
+            "ws://localhost:8081"
+        );
+
+        assert_eq!(
+            routing.resolve_target_uri("secure-ws", true),
+            "wss://ws.internal"
+        );
+    }
+}

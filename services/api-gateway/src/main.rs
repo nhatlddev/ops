@@ -1,13 +1,10 @@
-mod config;
-mod routes;
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use anyhow::Result;
 use tokio::net::TcpListener;
 
-use crate::config::AppConfig;
-use crate::routes::build_router;
+use api_gateway::config::AppConfig;
+use api_gateway::routes::build_router;
 
 #[tokio::main]
 async fn main() -> Result<()> {
